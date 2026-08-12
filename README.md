@@ -38,6 +38,13 @@ for the version of the code present in this tree.
 
 ---
 
+> [!NOTE]
+> This fork tracks upstream `xai-org/grok-build` and adds local Zero Data
+> Retention (ZDR) enforcement plus user-configurable model providers. Review
+> [the ZDR boundary](docs/guide/zdr-harness.md) before using sensitive content
+> and follow the [upstream sync checklist](docs/operations/upstream-sync.md)
+> when updating the fork.
+
 ## Installing the released binary
 
 Prebuilt binaries are published for macOS, Linux, and Windows:
@@ -91,6 +98,9 @@ The user guide ships with the pager crate:
 [`crates/codegen/xai-grok-pager/docs/user-guide/`](crates/codegen/xai-grok-pager/docs/user-guide/)
 — getting started, keyboard shortcuts, slash commands, configuration, theming,
 MCP servers, skills, plugins, hooks, headless mode, sandboxing, and more.
+
+Fork-specific setup, provider, ZDR, and verification guidance lives in
+[`docs/`](docs/README.md).
 
 ## Repository layout
 

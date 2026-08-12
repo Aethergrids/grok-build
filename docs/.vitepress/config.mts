@@ -60,6 +60,7 @@ export default defineConfig({
         text: "Operations",
         items: [
           { text: "Verification", link: "/operations/verification" },
+          { text: "Upstream sync", link: "/operations/upstream-sync" },
           { text: "Troubleshooting", link: "/operations/troubleshooting" },
         ],
       },

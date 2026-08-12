@@ -9,7 +9,9 @@ normal orchestration stay on the machine.
 
 `[features] enforce_zdr = true` or `GROK_ENFORCE_ZDR=1` activates the
 application's ZDR enforcement. It suppresses product paths such as remote
-session synchronization, sharing, feedback, and product telemetry.
+session synchronization, sharing, feedback, product telemetry, product Skills
+and mode catalog fetches, and remote bundle refreshes. Existing local skills
+and cached bundle content remain local and usable.
 
 It does **not** make inference local. The prompt, relevant conversation
 history, tool schemas, and selected workspace context still go to the model

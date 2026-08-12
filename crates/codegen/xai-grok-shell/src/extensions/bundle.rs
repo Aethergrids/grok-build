@@ -21,6 +21,13 @@ pub(crate) const BUNDLE_SYNC_TTL: Duration = Duration::from_secs(60 * 60);
 /// across `sync_bundle`, `sync_bundle_to_root`, and any future call sites.
 pub(crate) const NO_BUNDLE_CREDENTIALS_ERROR: &str =
     "bundle sync requires either an authenticated cli-chat-proxy session or a deployment key";
+pub(crate) const ZDR_BUNDLE_SYNC_ERROR: &str =
+    "bundle sync is disabled while ZDR enforcement is active";
+
+#[inline]
+pub(crate) fn bundle_sync_allowed() -> bool {
+    !xai_grok_env::enforce_zdr()
+}
 /// Whether the caller has any source of authentication that the
 /// cli-chat-proxy `/v1/subagents/bundle` endpoint will accept.
 ///
@@ -51,7 +58,7 @@ struct BundleSyncRequest {
 }
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct BundleSyncResult {
+pub(crate) struct BundleSyncResult {
     pub updated: bool,
     pub version: String,
     pub personas_count: usize,
@@ -179,6 +186,10 @@ pub(crate) async fn maybe_sync_bundle_to_root(
     force: bool,
     ttl: Duration,
 ) -> anyhow::Result<Option<BundleSyncResult>> {
+    if !bundle_sync_allowed() {
+        tracing::debug!("proactive bundle sync skipped: enforced ZDR");
+        return Ok(None);
+    }
     if !has_bundle_credentials(auth_manager, deployment_key) {
         tracing::debug!("proactive bundle sync skipped: no auth and no deployment key");
         return Ok(None);
@@ -209,6 +220,9 @@ pub(crate) async fn sync_bundle_to_root(
     alpha_test_key: Option<&str>,
     _force: bool,
 ) -> anyhow::Result<BundleSyncResult> {
+    if !bundle_sync_allowed() {
+        anyhow::bail!(ZDR_BUNDLE_SYNC_ERROR);
+    }
     if !has_bundle_credentials(auth_manager, deployment_key) {
         anyhow::bail!(NO_BUNDLE_CREDENTIALS_ERROR);
     }
