@@ -474,7 +474,7 @@ impl SessionActor {
                 extra_headers.insert("x-compaction-at".to_string(), value.to_string());
             }
         }
-        let first_party = crate::util::is_xai_api_url(&cfg.base_url);
+        let first_party = crate::util::is_xai_identity_header_url(&cfg.base_url);
         SamplingConfig {
             api_key,
             base_url: cfg.base_url,

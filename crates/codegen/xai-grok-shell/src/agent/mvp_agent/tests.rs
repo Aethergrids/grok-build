@@ -69,6 +69,40 @@ fn auth_with_mode(mode: crate::auth::AuthMode, key: &str) -> crate::auth::GrokAu
         oidc_client_id: None,
     }
 }
+
+#[test]
+fn proxy_identity_headers_require_a_first_party_origin() {
+    let mut trusted = indexmap::IndexMap::new();
+    inject_proxy_headers(
+        &mut trusted,
+        Some("test-version"),
+        None,
+        xai_grok_env::PROD_CLI_CHAT_PROXY_BASE_URL,
+    );
+    assert_eq!(
+        trusted.get("x-grok-client-version").map(String::as_str),
+        Some("test-version")
+    );
+    assert!(trusted.contains_key("x-grok-client-identifier"));
+
+    for untrusted_url in [
+        "http://localhost:8080/v1",
+        "https://127.0.0.1:8443/v1",
+        "https://example.com/chat-proxy/v1",
+    ] {
+        let mut headers = indexmap::IndexMap::new();
+        inject_proxy_headers(&mut headers, Some("test-version"), None, untrusted_url);
+        assert!(
+            !headers.contains_key("x-grok-client-version"),
+            "unexpected client version for {untrusted_url}"
+        );
+        assert!(
+            !headers.contains_key("x-grok-client-identifier"),
+            "unexpected client identifier for {untrusted_url}"
+        );
+    }
+}
+
 #[test]
 fn resolve_subscription_tier_prefers_display_then_api_key_then_jwt() {
     assert_eq!(

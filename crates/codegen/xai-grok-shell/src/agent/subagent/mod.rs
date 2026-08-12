@@ -779,7 +779,7 @@ async fn read_parent_sampling_config(
             let auth_scheme = crate::agent::config::try_resolve_model_credentials(&cfg.model, None)
                 .map(|r| r.auth_scheme)
                 .unwrap_or_default();
-            let first_party = crate::util::is_xai_api_url(&cfg.base_url);
+            let first_party = crate::util::is_xai_identity_header_url(&cfg.base_url);
             let inherited_base_url = cfg.base_url.clone();
             let strip_guard = ctx.would_strip_fallback_key(creds.api_key.as_deref());
             let inherited = xai_grok_sampler::SamplerConfig {

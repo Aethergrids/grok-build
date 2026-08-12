@@ -35,24 +35,6 @@ pub fn random_f64() -> f64 {
 pub fn probabilistic_sample(rate: f64) -> bool {
     random_f64() < rate
 }
-fn matches_trusted_base_url(candidate: &str, trusted_base: &str) -> bool {
-    let Ok(candidate) = reqwest::Url::parse(candidate) else {
-        return false;
-    };
-    let Ok(trusted) = reqwest::Url::parse(trusted_base) else {
-        return false;
-    };
-    let trusted_path = trusted.path();
-    let candidate_path = candidate.path();
-    let path_matches = candidate_path == trusted_path
-        || candidate_path
-            .strip_prefix(trusted_path)
-            .is_some_and(|suffix| suffix.starts_with('/'));
-    candidate.scheme() == trusted.scheme()
-        && candidate.host_str() == trusted.host_str()
-        && candidate.port_or_known_default() == trusted.port_or_known_default()
-        && path_matches
-}
 /// Production cli-chat-proxy base only (compiled-in constant).
 ///
 /// Unlike [`is_cli_chat_proxy_url`], this rejects loopback and staging/dev hosts.
@@ -60,14 +42,14 @@ fn matches_trusted_base_url(candidate: &str, trusted_base: &str) -> bool {
 /// toggles via `GROK_CLI_CHAT_PROXY_BASE_URL` (or similar) pointing at an
 /// attacker-controlled origin.
 pub fn is_prod_cli_chat_proxy_url(url: &str) -> bool {
-    matches_trusted_base_url(url, crate::env::PROD_CLI_CHAT_PROXY_BASE_URL)
+    xai_grok_env::is_prod_cli_chat_proxy_url(url)
 }
 /// True for cli-chat-proxy URLs (production, plus local-dev hosts when the
 /// optional non-production feature is enabled). When that feature is on,
 /// runtime env overrides can extend this trust set. Loopback is always
 /// accepted (unit tests and local mock servers on arbitrary ports).
 pub fn is_cli_chat_proxy_url(url: &str) -> bool {
-    if matches_trusted_base_url(url, crate::env::PROD_CLI_CHAT_PROXY_BASE_URL) {
+    if is_prod_cli_chat_proxy_url(url) {
         return true;
     }
     if let Ok(u) = reqwest::Url::parse(url)
@@ -92,6 +74,13 @@ pub fn is_xai_api_url(url: &str) -> bool {
 /// session bearer is never attached to a cleartext endpoint, including loopback
 /// (a co-located process could otherwise read a token sent to `http://localhost`).
 pub fn is_xai_api_bearer_url(url: &str) -> bool {
+    is_xai_identity_header_url(url)
+}
+/// Whether xAI-only identity and request-correlation headers may be attached.
+///
+/// This is deliberately stricter than [`is_xai_api_url`]: it requires HTTPS
+/// and never inherits the loopback exception used by local proxy mocks.
+pub fn is_xai_identity_header_url(url: &str) -> bool {
     is_xai_api_url_impl(url, true)
 }
 fn is_xai_api_url_impl(url: &str, require_https: bool) -> bool {
@@ -360,6 +349,27 @@ mod tests {
             "https://api.x.ai@attacker.example/v1"
         ));
         assert!(!is_xai_api_bearer_url("https://х.ai/v1"));
+    }
+    #[test]
+    fn test_is_xai_identity_header_url_excludes_loopback_and_spoofs() {
+        assert!(is_xai_identity_header_url("https://api.x.ai/v1"));
+        assert!(is_xai_identity_header_url(
+            "https://cli-chat-proxy.grok.com/v1/chat/completions"
+        ));
+        for untrusted in [
+            "http://api.x.ai/v1",
+            "http://localhost:11434/v1",
+            "https://localhost:11434/v1",
+            "https://127.0.0.1:11434/v1",
+            "https://[::1]:11434/v1",
+            "https://api.x.ai.evil.example/v1",
+            "https://example.com/chat-proxy/v1",
+        ] {
+            assert!(
+                !is_xai_identity_header_url(untrusted),
+                "unexpectedly trusted {untrusted}"
+            );
+        }
     }
     #[test]
     fn test_truncate() {

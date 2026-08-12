@@ -1300,7 +1300,7 @@ fn inject_proxy_headers(
     // ZDR/privacy: xAI client-identity headers go only to first-party (xAI)
     // endpoints, never to user-configured third-party providers. Upstream added
     // `x-grok-client-identifier` here unconditionally; keep it gated with the rest.
-    if crate::util::is_xai_api_url(base_url) {
+    if crate::util::is_xai_identity_header_url(base_url) {
         headers
             .entry("x-grok-client-version".to_string())
             .or_insert_with(|| {

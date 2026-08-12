@@ -509,10 +509,9 @@ fn build_proxy_headers(base_url: &str) -> indexmap::IndexMap<String, String> {
         "user-agent".to_string(),
         format!("xai-grok-workspace/{version}"),
     );
-    // ZDR/privacy: xAI client-identity headers go only to first-party (chat-proxy)
-    // endpoints, never to user-configurable third-party bases. Mirrors the shell's
-    // inject_proxy_headers gating (upstream added the identity headers unconditionally).
-    if base_url.contains("cli-chat-proxy") || base_url.contains("chat-proxy") {
+    // ZDR/privacy: xAI client-identity headers go only to the compiled production
+    // chat-proxy origin, never to user-configurable third-party bases.
+    if xai_grok_env::is_prod_cli_chat_proxy_url(base_url) {
         headers.insert("x-grok-client-version".to_string(), version.to_string());
         headers.insert(
             "x-grok-client-identifier".to_string(),
@@ -658,6 +657,24 @@ mod tests {
     }
     fn empty_env() -> Arc<HashMap<String, String>> {
         Arc::new(HashMap::new())
+    }
+    #[test]
+    fn proxy_identity_headers_require_the_production_proxy_origin() {
+        let trusted = build_proxy_headers(xai_grok_env::PROD_CLI_CHAT_PROXY_BASE_URL);
+        assert!(trusted.contains_key("x-grok-client-version"));
+        assert!(trusted.contains_key("x-grok-client-identifier"));
+        assert!(trusted.contains_key("X-XAI-Token-Auth"));
+        assert!(trusted.contains_key("x-authenticateresponse"));
+
+        for untrusted_url in [
+            "https://example.com/chat-proxy/v1",
+            "https://cli-chat-proxy.grok.com.evil.example/v1",
+            "http://localhost:8080/v1",
+        ] {
+            let headers = build_proxy_headers(untrusted_url);
+            assert_eq!(headers.len(), 1, "unexpected headers for {untrusted_url}");
+            assert!(headers.contains_key("user-agent"));
+        }
     }
     #[tokio::test]
     async fn resolve_session_toolset_empty_mcp_snapshot_is_noop_for_baseline() {

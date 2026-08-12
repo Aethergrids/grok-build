@@ -5238,7 +5238,7 @@ pub(crate) fn sampling_config_for_model(
         &credentials.base_url,
     );
     let api_backend = info.api_backend.clone();
-    let first_party = crate::util::is_xai_api_url(&credentials.base_url);
+    let first_party = crate::util::is_xai_identity_header_url(&credentials.base_url);
     SamplerConfig {
         api_key: credentials.api_key,
         model: model_name,
@@ -6617,6 +6617,44 @@ reasoning_effort = "low"
             Some("model-specific-key".to_string())
         );
         assert_eq!(sampling_config.base_url, "https://test.api/v1");
+    }
+    #[test]
+    fn sampling_config_excludes_loopback_from_first_party_identity_headers() {
+        for base_url in [
+            "http://localhost:11434/v1",
+            "http://127.0.0.1:11434/v1",
+            "https://[::1]:11434/v1",
+        ] {
+            let model = test_model_entry("local-model", base_url, Some("local-key"), None, None);
+            let sampling_config = sampling_config_for_model(
+                &model,
+                resolve_credentials(&model, None),
+                None,
+                Some("test-version".to_string()),
+                Some("deployment-id".to_string()),
+                Some("user-id".to_string()),
+            );
+            assert!(
+                !sampling_config.first_party,
+                "loopback endpoint received first-party classification: {base_url}"
+            );
+        }
+        let model = test_model_entry(
+            "xai-model",
+            "https://api.x.ai/v1",
+            Some("xai-key"),
+            None,
+            None,
+        );
+        let sampling_config = sampling_config_for_model(
+            &model,
+            resolve_credentials(&model, None),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert!(sampling_config.first_party);
     }
     #[test]
     fn sampling_config_uses_fallback_when_no_model_api_key() {
