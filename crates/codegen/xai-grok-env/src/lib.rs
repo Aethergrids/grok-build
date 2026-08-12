@@ -55,6 +55,29 @@ pub const PROD_ASSET_SERVER_URL: &str = PRODUCTION_ENDPOINTS.asset_server_url;
 pub const PROD_RELAY_WS_URL: &str = PRODUCTION_ENDPOINTS.relay_ws_url;
 pub const PROD_GATEWAY_WS_URL: &str = PRODUCTION_ENDPOINTS.gateway_ws_url;
 pub const PROD_WS_ORIGIN: &str = PRODUCTION_ENDPOINTS.ws_origin;
+
+/// Whether `candidate` targets the compiled production cli-chat-proxy base.
+///
+/// Scheme, host, effective port, and path boundary must all match. Runtime
+/// endpoint overrides do not extend this trust set.
+pub fn is_prod_cli_chat_proxy_url(candidate: &str) -> bool {
+    let Ok(candidate) = url::Url::parse(candidate) else {
+        return false;
+    };
+    let Ok(trusted) = url::Url::parse(PROD_CLI_CHAT_PROXY_BASE_URL) else {
+        return false;
+    };
+    let trusted_path = trusted.path();
+    let candidate_path = candidate.path();
+    let path_matches = candidate_path == trusted_path
+        || candidate_path
+            .strip_prefix(trusted_path)
+            .is_some_and(|suffix| suffix.starts_with('/'));
+    candidate.scheme() == trusted.scheme()
+        && candidate.host_str() == trusted.host_str()
+        && candidate.port_or_known_default() == trusted.port_or_known_default()
+        && path_matches
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GrokBuildEnvironment {
     #[default]
@@ -217,5 +240,25 @@ mod tests {
             GrokBuildEnvironment::from_flags(false, false),
             GrokBuildEnvironment::Production
         );
+    }
+    #[test]
+    fn production_proxy_match_requires_the_trusted_origin_and_path() {
+        assert!(is_prod_cli_chat_proxy_url(PROD_CLI_CHAT_PROXY_BASE_URL));
+        assert!(is_prod_cli_chat_proxy_url(
+            "https://cli-chat-proxy.grok.com/v1/chat/completions"
+        ));
+        for untrusted in [
+            "https://example.com/chat-proxy/v1",
+            "https://cli-chat-proxy.grok.com.evil.example/v1",
+            "https://cli-chat-proxy.grok.com:8443/v1",
+            "http://cli-chat-proxy.grok.com/v1",
+            "https://cli-chat-proxy.grok.com/v11",
+            "http://localhost:8080/v1",
+        ] {
+            assert!(
+                !is_prod_cli_chat_proxy_url(untrusted),
+                "unexpectedly trusted {untrusted}"
+            );
+        }
     }
 }

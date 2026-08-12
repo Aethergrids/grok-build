@@ -87,3 +87,10 @@ For a production approval:
 
 Use `RUST_LOG=debug` only in a controlled environment. Debug output may contain
 request metadata even when credentials are redacted.
+
+## After an upstream sync
+
+An upstream merge can move network calls or add new ones even when it does not
+conflict with the fork's ZDR code. In addition to the runtime checks above,
+review every fork-only policy path and run the repository checks in the
+[upstream sync checklist](/operations/upstream-sync).
